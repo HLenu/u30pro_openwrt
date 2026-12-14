@@ -1,0 +1,62 @@
+name: F50 Pro public-source build
+
+# 在 GitHub Actions 的 x86_64 runner 上构建 F50 Pro（MU3356）固件。
+# 需要 fork 本仓库、在 Actions 页面启用 workflow，然后手动触发或 push 触发。
+#
+# 产物：f50pro-openwrt artifact（release/*.zip + SHA256）
+# 耗时：首次约 1.5–3 小时（取决于 runner）
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ f50pro-build ]
+
+permissions:
+  contents: read
+
+jobs:
+  firmware:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang llvm lld cmake ninja-build \
+            pkg-config bc bison flex libelf-dev libssl-dev libncurses-dev rsync cpio \
+            xz-utils zstd lz4 patch curl ca-certificates openssl file kmod \
+            qemu-user-static binfmt-support
+          sudo update-binfmts --enable qemu-aarch64
+
+      - name: Build F50 Pro firmware
+        run: |
+          sudo python3 tools/build-release.py build \
+            --workspace "$RUNNER_TEMP/f50pro-build" \
+            --jobs 4 \
+            --label public-ci \
+            --profiles f50pro-6.12
+
+      - name: Show output
+        if: always()
+        run: |
+          echo "=== release/ ==="
+          ls -lh release/ || true
+          echo "=== sha256 ==="
+          cat release/*.sha256 2>/dev/null || sha256sum release/*.zip 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: f50pro-openwrt
+          path: |
+            release/*
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: f50pro-build-logs
+          path: out/build-logs/
