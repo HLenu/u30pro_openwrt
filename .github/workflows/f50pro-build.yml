@@ -39,6 +39,14 @@ jobs:
           docker --version
           pahole --version
 
+      # 上游仓库把 root/usr 下的脚本以 100644 提交，但测试直接从源码树执行它们，
+      # 干净克隆会拿到没有可执行位的文件，导致 ttl 测试 Permission denied。
+      - name: Restore script executable bits
+        run: |
+          find openwrt -type f \( -path '*/root/usr/libexec/*' -o -path '*/root/usr/bin/*' -o -path '*/root/etc/init.d/*' \) -exec chmod +x {} +
+          chmod +x openwrt/luci-app-mu300/root/usr/libexec/unisoc-modem/ttl-engine
+          ls -l openwrt/luci-app-mu300/root/usr/libexec/unisoc-modem/ttl-engine
+
       - name: Bootstrap inputs
         run: |
           set +e
