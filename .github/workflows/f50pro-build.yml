@@ -32,6 +32,14 @@ jobs:
             qemu-user-static binfmt-support
           sudo update-binfmts --enable qemu-aarch64
 
+      - name: Bootstrap inputs
+        run: |
+          sudo python3 tools/build-release.py bootstrap \
+            --workspace "$RUNNER_TEMP/f50pro-build" \
+            --jobs 4 \
+            --label public-ci \
+            --profiles f50pro-6.12
+
       - name: Build F50 Pro firmware
         run: |
           sudo python3 tools/build-release.py build \
