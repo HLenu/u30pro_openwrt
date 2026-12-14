@@ -81,9 +81,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          LOG=$(ls -t out/build-logs/*/command.log 2>/dev/null | head -1)
+          LOG=$(find out/build-logs -type f -name '*.log' 2>/dev/null | head -1)
+          if [ -z "$LOG" ]; then LOG=$(find out/build-logs -type f 2>/dev/null | head -1); fi
           if [ -n "$LOG" ]; then
-            { echo '```'; tail -60 "$LOG"; echo '```'; } > /tmp/body.md
+            { echo "log: $LOG"; echo '```'; tail -80 "$LOG"; echo '```'; } > /tmp/body.md
             gh issue create --repo "$GITHUB_REPOSITORY" \
               --title "CI failure $GITHUB_RUN_NUMBER ($GITHUB_SHA)" \
               --body-file /tmp/body.md || true
