@@ -28,7 +28,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential clang llvm lld cmake ninja-build \
-            pkg-config bc bison flex libelf-dev libssl-dev libncurses-dev rsync cpio \
+            pkg-config bc bison flex libelf-dev libssl-dev libncurses-dev rsync cpio dwarves \
             xz-utils zstd lz4 patch curl ca-certificates openssl file kmod \
             qemu-user-static binfmt-support \
             g++-aarch64-linux-gnu binutils-aarch64-linux-gnu
@@ -37,6 +37,7 @@ jobs:
           aarch64-linux-gnu-g++ --version | head -1
           aarch64-linux-gnu-strip --version | head -1
           docker --version
+          pahole --version
 
       - name: Bootstrap inputs
         run: |
