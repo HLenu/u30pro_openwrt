@@ -92,6 +92,19 @@ jobs:
           name: f50pro-build-logs
           path: out/build-logs/
 
+      # 把内层日志写成注解：注解可以通过公开 API 匿名读取
+      - name: Annotate inner log
+        if: failure()
+        run: |
+          LOG=$(find out/build-logs -type f -name '*.log' 2>/dev/null | tail -1)
+          if [ -n "$LOG" ]; then
+            echo "annotating $LOG"
+            MSG=$(tail -50 "$LOG" 2>/dev/null | sed 's/%/%25/g' | tr '\n' '~')
+            echo "::error title=INNER-LOG::$MSG"
+          else
+            echo "::error title=INNER-LOG::no log file found"
+          fi
+
       # 失败时把日志发到 issue，方便在没有登录态的情况下读取
       - name: Publish failure log as issue
         if: failure()
