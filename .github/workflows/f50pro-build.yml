@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: read
+  issues: write
 
 jobs:
   firmware:
@@ -73,3 +74,17 @@ jobs:
         with:
           name: f50pro-build-logs
           path: out/build-logs/
+
+      # 失败时把日志发到 issue，方便在没有登录态的情况下读取
+      - name: Publish failure log as issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          LOG=$(ls -t out/build-logs/*/command.log 2>/dev/null | head -1)
+          if [ -n "$LOG" ]; then
+            { echo '```'; tail -60 "$LOG"; echo '```'; } > /tmp/body.md
+            gh issue create --repo "$GITHUB_REPOSITORY" \
+              --title "CI failure $GITHUB_RUN_NUMBER ($GITHUB_SHA)" \
+              --body-file /tmp/body.md || true
+          fi
