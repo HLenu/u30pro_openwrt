@@ -47,26 +47,52 @@ jobs:
           chmod +x openwrt/luci-app-mu300/root/usr/libexec/unisoc-modem/ttl-engine
           ls -l openwrt/luci-app-mu300/root/usr/libexec/unisoc-modem/ttl-engine
 
-      - name: Bootstrap inputs
+      - name: Bootstrap inputs (retry, pre-seed flaky downloads)
         run: |
           set +e
-          sudo python3 tools/build-release.py bootstrap \
-            --workspace /tmp/u30b \
-            --jobs 4 \
-            --label public-ci \
-            --profiles f50pro-6.12
-          rc=$?
+          # busybox.net 对 GitHub runner 经常 60s 超时；bootstrap 的 fetch() 遇到
+          # 已存在且 sha256 匹配的缓存会直接复用，所以先单独预置。
+          D=/tmp/u30b/cache/u30pro-downloads
+          mkdir -p "$D"
+          BB="$D/busybox-1.37.0.tar.bz2"
+          BBSHA=3311dff32e746499f4df0d5df04d7eb396382d7e108bb9250e7b519b837043a4
+          if [ ! -f "$BB" ] || [ "$(sha256sum "$BB" | cut -d' ' -f1)" != "$BBSHA" ]; then
+            for i in $(seq 1 8); do
+              echo "busybox 预置尝试 $i/8"
+              if curl -fL --retry 2 --retry-delay 5 --connect-timeout 20 --max-time 600 \
+                   -o "$BB.part" https://busybox.net/downloads/busybox-1.37.0.tar.bz2; then
+                if [ "$(sha256sum "$BB.part" | cut -d' ' -f1)" = "$BBSHA" ]; then
+                  mv "$BB.part" "$BB"; echo "busybox 预置成功"; break
+                fi
+              fi
+              rm -f "$BB.part"; sleep 15
+            done
+          fi
+
+          rc=1
+          for attempt in 1 2 3 4; do
+            echo "=== bootstrap attempt $attempt/4 ==="
+            if sudo python3 tools/build-release.py bootstrap \
+                 --workspace /tmp/u30b \
+                 --jobs 4 \
+                 --label public-ci \
+                 --profiles f50pro-6.12; then
+              rc=0; break
+            fi
+            rc=$?
+            echo "attempt $attempt failed (rc=$rc), retrying in 20s"
+            sleep 20
+          done
+
           if [ $rc -ne 0 ]; then
             echo "################ INNER LOG START ################"
             for f in $(find out/build-logs -type f -name '*.log' | tail -3); do
-              echo "----- $f -----"
-              tail -80 "$f"
+              echo "----- $f -----"; tail -80 "$f"
             done
             echo "################ INNER LOG END ################"
-            echo "----- disk -----"; df -h / /home/runner 2>/dev/null
+            echo "----- disk -----"; df -h / /tmp 2>/dev/null
             echo "----- mem -----"; free -h
-            echo "----- docker -----"; docker info 2>&1 | head -25
-            echo "----- binfmt -----"; ls /proc/sys/fs/binfmt_misc 2>/dev/null | head
+            echo "----- docker -----"; docker info 2>&1 | head -20
             echo "----- workspace -----"; du -sh /tmp/u30b 2>/dev/null
           fi
           exit $rc
