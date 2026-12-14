@@ -51,7 +51,7 @@ jobs:
         run: |
           set +e
           sudo python3 tools/build-release.py bootstrap \
-            --workspace "$RUNNER_TEMP/f50pro-build" \
+            --workspace /tmp/u30b \
             --jobs 4 \
             --label public-ci \
             --profiles f50pro-6.12
@@ -67,14 +67,14 @@ jobs:
             echo "----- mem -----"; free -h
             echo "----- docker -----"; docker info 2>&1 | head -25
             echo "----- binfmt -----"; ls /proc/sys/fs/binfmt_misc 2>/dev/null | head
-            echo "----- workspace -----"; du -sh "$RUNNER_TEMP/f50pro-build" 2>/dev/null
+            echo "----- workspace -----"; du -sh /tmp/u30b 2>/dev/null
           fi
           exit $rc
 
       - name: Build F50 Pro firmware
         run: |
           sudo python3 tools/build-release.py build \
-            --workspace "$RUNNER_TEMP/f50pro-build" \
+            --workspace /tmp/u30b \
             --jobs 4 \
             --label public-ci \
             --profiles f50pro-6.12
