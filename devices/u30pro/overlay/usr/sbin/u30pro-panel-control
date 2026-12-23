@@ -13,12 +13,14 @@ charge_action() {
     printf '%s\n' "$reply"
     [ "$ok" = true ]
 }
+asleep=${2:-}
+case "$asleep" in asleep|'') ;; *) asleep= ;; esac
 case ${1:-} in
-    key-power-short|key-power-double) exec /usr/libexec/unisoc-modem/buttons run power "${1#key-power-}" ;;
+    key-power-short|key-power-double) exec /usr/libexec/unisoc-modem/buttons run power "${1#key-power-}" ${asleep:+asleep} ;;
     key-refresh) exec ubus send u30pro.panel.request '{"request":"kick"}' ;;
     key-short|key-long|key-double)
         press=${1#key-}
-        exec /usr/libexec/unisoc-modem/buttons run function "$press" ;;
+        exec /usr/libexec/unisoc-modem/buttons run function "$press" ${asleep:+asleep} ;;
     wifi-sleep)
         case ${2:-} in 0|5|10|30|60|120) ;; *) exit 2;; esac
         if /usr/bin/ucode /usr/libexec/unisoc-modem/wifi-sleep set "$2"; then

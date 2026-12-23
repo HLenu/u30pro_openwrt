@@ -1387,17 +1387,22 @@ static void touch_tick(long now)
 	}
 }
 
+static int key_wifi_asleep; /* snapshot before this key sends Wi-Fi wake */
+
 /* runs a Wi-Fi key action of the web settings (native-control.uc key-action reads the setting again) */
 static void key_run(int action, int press_long)
 {
-	run_async(press_long == 2 ? "/usr/sbin/u30pro-panel-control key-double" :
-		  press_long ? "/usr/sbin/u30pro-panel-control key-long" : "/usr/sbin/u30pro-panel-control key-short");
+	char command[128];
+	snprintf(command,sizeof command,"/usr/sbin/u30pro-panel-control %s%s",
+		press_long == 2 ? "key-double" : press_long ? "key-long" : "key-short",
+		key_wifi_asleep ? " asleep" : "");
+	run_async(command);
 	toast_show(KEY_ACTION_NAMES[action], TH()->a, 1500);
 }
 
 /* Fixed singles are immediate. Only configured doubles consume a second click. */
 static void ui_key(int code, long duration_ms);
-static struct { long due; } key_clicks[2];
+static struct { long due; int wifi_asleep; } key_clicks[2];
 static void key_click_cancel(void) { memset(key_clicks, 0, sizeof key_clicks); }
 static void key_click_tick(long now)
 {
@@ -1411,6 +1416,15 @@ static void ui_key_event(int code, long duration_ms)
 			if (asleep) wake(); else go_sleep();
 		}
 		return;
+	}
+	/* Capture before wake removes sleep.json. A double keeps its first press's snapshot. */
+	if (code == 116 || code == 102) {
+		int slot = code == 102;
+		long at = now_ms();
+		if (!key_clicks[slot].due || at >= key_clicks[slot].due ||
+		    duration_ms >= (slot ? key_long_ms : POWER_HOLD_MS))
+			key_clicks[slot].wifi_asleep = access("/run/unisoc-wifi-sleep/sleep.json",F_OK) == 0;
+		key_wifi_asleep = key_clicks[slot].wifi_asleep;
 	}
 #ifndef UI_HOST
     bus_request("wifi_wake");
@@ -1471,7 +1485,8 @@ static void ui_key(int code, long duration_ms)
 			dirty = 1;
 		} else if (duration_ms < 0) {
 			if (!(pin_mode && !lock_soft) && key_power_double != KA_NONE && key_power_double != KA_DEFAULT)
-				run_async("/usr/sbin/u30pro-panel-control key-power-double");
+				run_async(key_wifi_asleep ? "/usr/sbin/u30pro-panel-control key-power-double asleep" :
+                          "/usr/sbin/u30pro-panel-control key-power-double");
 		} else if (asleep) wake(); else go_sleep();
 		return;
 	}

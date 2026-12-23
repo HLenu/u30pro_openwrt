@@ -465,6 +465,8 @@ def finish():
     owned()
     if json.loads((STAGE/'state.json').read_text())['step'] != 'sources-installed':
         raise ValueError('Apply current sources before root finalization')
+    for name in ('lib/preinit/81_mu300_board_json','opt/mu300/bin/openwrt-board-check'):
+        if not (ROOT/name).is_file():raise ValueError('Missing board metadata recovery: '+name)
     runpy.run_path(str(TOP/'tools/stage-ra-renew.py'))['stage'](ROOT)
     bb = ROOT / 'opt/mu300/bin/busybox'
     shutil.copyfile(LAYOUT['busybox'], bb); bb.chmod(0o755)

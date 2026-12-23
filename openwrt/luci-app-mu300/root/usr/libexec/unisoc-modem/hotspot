@@ -26,7 +26,9 @@ if(action=='on' || action=='off' || action=='toggle') {
         try {
             // Toggle saved AP/radio intent, including a LuCI-disabled AP.
             let on=action=='toggle'?!hotspot.status(c,runtime,selected,device).enabled:action=='on';
-            r=hotspot.set(c,on,runtime,selected,device,()=>{
+            // A key that woke an auto-sleep means on, not off.
+            if(action=='toggle' && ARGV[1]=='asleep' && !on) r={ok:1,op:'wifi on',unchanged:1};
+            else r=hotspot.set(c,on,runtime,selected,device,()=>{
                 if(!bus)return false;
                 bus.call('network','reload',{});
                 return !bus_error(true);
