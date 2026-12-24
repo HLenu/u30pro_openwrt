@@ -1,15 +1,20 @@
 """Execute the real DT parser and probe with a fake resource provider."""
 from pathlib import Path
+import os
+import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
+CC = os.environ.get('CC') or shutil.which('cc')
 DRIVER = (Path(__file__).resolve().parents[1] /
           'devices/u30pro/native/kernel/ums9632/overlay/drivers/unisoc_platform/'
           'net/sipa_delegate/sipa_delegate.c')
 
 
 class DelegateDT(unittest.TestCase):
+    @unittest.skipUnless(CC, 'requires host C compiler')
     def test_cp_only_and_mapped_probe_matrix(self):
         text = DRIVER.read_text()
         callbacks = text[text.index('static int sipa_dele_parse_dts_cfg('):
@@ -104,6 +109,11 @@ int main(void) {
             src = Path(folder) / 'delegate.c'
             src.write_text(prelude + callbacks + checks)
             exe = src.with_suffix('')
-            subprocess.run(['cc', '-std=gnu11', '-Wall', '-Werror', '-no-pie',
+            pie = ['-no-pie'] if sys.platform == 'linux' else []
+            subprocess.run([CC, '-std=gnu11', '-Wall', '-Werror', *pie,
                             '-fsanitize=address,undefined', str(src), '-o', str(exe)], check=True)
             subprocess.run([str(exe)], check=True, timeout=5)
+
+
+if __name__ == '__main__':
+    unittest.main()
