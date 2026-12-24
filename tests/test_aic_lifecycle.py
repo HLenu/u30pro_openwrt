@@ -71,6 +71,7 @@ def rf_code():
     return rf.F50Tests.rf_fixture().split('int main(void)')[0]
 
 
+@unittest.skipUnless(rf.CC, 'requires host C compiler')
 class Lifecycle(unittest.TestCase):
     def test_rf_sizes_errno_and_short_read(self):
         run_c(rf_code() + r'''
@@ -542,6 +543,7 @@ static void rwnx_cfg80211_deinit(struct rwnx_hw *h){
 ''' + function(SDIO,'void aicwf_sdio_exit('))
 
 
+@unittest.skipUnless(rf.CC, 'requires host C compiler')
 class SDIOLifecycle(unittest.TestCase):
     def test_probe_irq_and_staged_failure(self):
         run_c(probe_code() + r'''
@@ -772,3 +774,7 @@ int main(void){
  assert(!unregistered && !g_rwnx_plat && !fdrv_sdio_ready);
 }
 ''')
+
+
+if __name__ == '__main__':
+    unittest.main()

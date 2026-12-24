@@ -1,4 +1,6 @@
 """Host tests with actual F50 driver C and simulated board, files and firmware."""
+import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -6,6 +8,7 @@ from pathlib import Path
 
 DR = Path(__file__).resolve().parents[1] / 'devices/u30pro/native/kernel/ums9632/overlay/drivers/unisoc_platform'
 AIC = DR / 'aic8800/aic8800_fdrv'
+CC = os.environ.get('CC') or shutil.which('clang') or shutil.which('cc')
 
 
 def section(path, start, end):
@@ -19,12 +22,13 @@ def run_c(code):
         path = Path(d) / 'test.c'
         path.write_text(code)
         exe = path.with_suffix('')
-        subprocess.run(['clang', '-pthread', '-O1', '-g', '-std=gnu11', '-fsanitize=address,undefined',
+        subprocess.run([CC, '-pthread', '-O1', '-g', '-std=gnu11', '-fsanitize=address,undefined',
                         '-fno-sanitize-recover=all', '-Werror=implicit-function-declaration',
                         str(path), '-o', str(exe)], check=True)
         subprocess.run([str(exe)], check=True, timeout=10)
 
 
+@unittest.skipUnless(CC, 'requires host C compiler')
 class F50Tests(unittest.TestCase):
     @staticmethod
     def rf_fixture():

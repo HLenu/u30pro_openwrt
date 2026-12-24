@@ -1,11 +1,15 @@
-"""Run from the root of the port tree after 01, 02 and 03. No device access."""
+"""Host per-STA RX/TX accounting checks. No device access."""
 from pathlib import Path
+import os
+import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
-DRIVER = Path("devices/u30pro/native/kernel/ums9632/overlay/drivers/"
-              "unisoc_platform/aic8800/aic8800_fdrv")
+DRIVER = (Path(__file__).resolve().parents[1] / "devices/u30pro/native/kernel/ums9632/"
+          "overlay/drivers/unisoc_platform/aic8800/aic8800_fdrv")
+CC = os.environ.get("CC") or shutil.which("clang") or shutil.which("cc")
 
 
 def section(file, start, end):
@@ -320,15 +324,16 @@ int main(int argc,char **argv) {
 """
 
 
+@unittest.skipUnless(sys.platform == "linux" and CC, "requires Linux headers and host C compiler")
 class PerStaStats(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        temp = tempfile.TemporaryDirectory(prefix="f50-track-a-test-", dir="/tmp")
+        temp = tempfile.TemporaryDirectory(prefix="f50-track-a-test-")
         cls.addClassCleanup(temp.cleanup)
         src = Path(temp.name) / "stats.c"
         cls.exe = src.with_suffix("")
         src.write_text(fixture())
-        subprocess.run(["clang", "-std=gnu11", "-O1", "-g", "-pthread", "-Wall", "-Werror",
+        subprocess.run([CC, "-std=gnu11", "-O1", "-g", "-pthread", "-Wall", "-Werror",
                         "-fsanitize=address,undefined", "-fno-sanitize-recover=all",
                         str(src), "-o", str(cls.exe)], check=True)
 
